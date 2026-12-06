@@ -1,0 +1,31 @@
+{
+  "name": "مِحْوَر — نظامك الشخصي",
+  "short_name": "مِحْوَر",
+  "description": "مهام، صلوات، عادات، فلوس وملاحظات في مكان واحد.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./6-mihwar7.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./4-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./5-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
