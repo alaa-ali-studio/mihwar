@@ -1,6 +1,6 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-34';
-const APP = './4-mihwar34.html';
+const VERSION = 'mihwar-35';
+const APP = './5-mihwar35.html';
 const ASSETS = ['./', './index.html', APP, './manifest.webmanifest', './4-icon-192.png', './5-icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -39,6 +39,11 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (url.origin === location.origin) {
+    /* ملف الـsw واللانشر لازم يجيبوا من الشبكة دايماً */
+    if (/\/sw\.js$/.test(url.pathname) || /\/index\.html$/.test(url.pathname)) {
+      e.respondWith(fetch(req).catch(() => caches.match(req)));
+      return;
+    }
     e.respondWith(
       caches.match(req).then((m) => m || fetch(req).then((r) => {
         if (r && r.ok) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(req, cp)).catch(() => {}); }
