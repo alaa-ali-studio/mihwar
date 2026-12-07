@@ -1,7 +1,8 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-47';
-const APP = './5-mihwar-b46.html';
+const VERSION = 'mihwar-48';
+const APP = './1-mihwar-b47.html';
 const ASSETS = ['./', './index.html', APP, './manifest.webmanifest', './4-icon-192.png', './5-icon-512.png'];
+
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -12,6 +13,7 @@ self.addEventListener('install', (e) => {
   );
 });
 
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
@@ -21,11 +23,13 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch (err) { return; }
+
 
   if (req.mode === 'navigate') {
     e.respondWith(
@@ -37,6 +41,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+
 
   if (url.origin === location.origin) {
     /* ملف الـsw واللانشر لازم يجيبوا من الشبكة دايماً */
@@ -53,6 +58,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+
   if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(
       caches.match(req).then((m) => {
@@ -62,6 +68,3 @@ self.addEventListener('fetch', (e) => {
         }).catch(() => m);
         return m || net;
       })
-    );
-  }
-});
