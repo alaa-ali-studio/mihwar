@@ -1,7 +1,11 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-49';
-const APP = './2-mihwar-b48.html';
+const VERSION = 'mihwar-50';
+const APP = './3-mihwar-b49.html';
 const ASSETS = ['./', './index.html', APP, './manifest.webmanifest', './4-icon-192.png', './5-icon-512.png'];
+
+
+
+
 
 
 
@@ -18,6 +22,10 @@ self.addEventListener('install', (e) => {
 
 
 
+
+
+
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
@@ -30,47 +38,11 @@ self.addEventListener('activate', (e) => {
 
 
 
+
+
+
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   let url;
-  try { url = new URL(req.url); } catch (err) { return; }
-
-
-
-
-  if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req).then((r) => {
-        const cp = r.clone();
-        caches.open(VERSION).then((c) => c.put(APP, cp)).catch(() => {});
-        return r;
-      }).catch(() => caches.match(APP).then((m) => m || caches.match('./index.html')))
-    );
-    return;
-  }
-
-
-
-
-  if (url.origin === location.origin) {
-    /* ملف الـsw واللانشر لازم يجيبوا من الشبكة دايماً */
-    if (/\/sw\.js$/.test(url.pathname) || /\/index\.html$/.test(url.pathname)) {
-      e.respondWith(fetch(req).catch(() => caches.match(req)));
-      return;
-    }
-    e.respondWith(
-      caches.match(req).then((m) => m || fetch(req).then((r) => {
-        if (r && r.ok) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(req, cp)).catch(() => {}); }
-        return r;
-      }).catch(() => m))
-    );
-    return;
-  }
-
-
-
-
-  if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
-    e.respondWith(
-      caches.match(req).then((m) => {
