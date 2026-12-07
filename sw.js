@@ -1,7 +1,9 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-48';
-const APP = './1-mihwar-b47.html';
+const VERSION = 'mihwar-49';
+const APP = './2-mihwar-b48.html';
 const ASSETS = ['./', './index.html', APP, './manifest.webmanifest', './4-icon-192.png', './5-icon-512.png'];
+
+
 
 
 self.addEventListener('install', (e) => {
@@ -14,6 +16,8 @@ self.addEventListener('install', (e) => {
 });
 
 
+
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
@@ -24,11 +28,15 @@ self.addEventListener('activate', (e) => {
 });
 
 
+
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch (err) { return; }
+
+
 
 
   if (req.mode === 'navigate') {
@@ -41,6 +49,8 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+
+
 
 
   if (url.origin === location.origin) {
@@ -59,12 +69,8 @@ self.addEventListener('fetch', (e) => {
   }
 
 
+
+
   if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(
       caches.match(req).then((m) => {
-        const net = fetch(req).then((r) => {
-          if (r && r.ok) { const cp = r.clone(); caches.open('mihwar-fonts').then((c) => c.put(req, cp)).catch(() => {}); }
-          return r;
-        }).catch(() => m);
-        return m || net;
-      })
