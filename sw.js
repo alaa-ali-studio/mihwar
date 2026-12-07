@@ -1,5 +1,5 @@
-const VERSION='mihwar-61';
-const APP='./15-mihwar-b60.html';
+const VERSION='mihwar-62';
+const APP='./16-mihwar-b61.html';
 const ASSETS=['./','./index.html',APP,'./manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>Promise.all(ASSETS.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>self.skipWaiting()).catch(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION&&k!=='mihwar-fonts').map(k=>caches.delete(k)))).then(()=>self.clients.claim()).catch(()=>{}))});
