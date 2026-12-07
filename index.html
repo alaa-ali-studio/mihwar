@@ -7,20 +7,27 @@
 .n{font-size:22px;font-weight:800;letter-spacing:1px}
 .m{font-size:12px;color:#7f8ea8}</style>
 </head><body>
-<div class="s"><div class="n">مِحْوَر</div><div class="m">بيفتح…</div></div>
+<div class="s"><div class="n">مِحْوَر</div><div class="m" id="m">بيفتح…</div></div>
 <script>
 (function(){
-  var FALLBACK='./2-mihwar12.html';
-  var done=false;
+  var FALLBACK='./5-mihwar35.html';
+  var done=false, tries=0;
   function go(u){ if(done) return; done=true; location.replace(u||FALLBACK); }
-  var t=setTimeout(function(){ go(FALLBACK); }, 2500);
-  try{
+  function load(){
+    tries++;
     fetch('./sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(txt){
       var m=/const\s+APP\s*=\s*['"]\.\/([^'"]+)['"]/.exec(txt||'');
-      clearTimeout(t);
-      go(m&&m[1] ? './'+m[1] : FALLBACK);
-    }).catch(function(){ clearTimeout(t); go(FALLBACK); });
-  }catch(e){ clearTimeout(t); go(FALLBACK); }
+      if(m&&m[1]){ go('./'+m[1]); return; }
+      retry();
+    }).catch(retry);
+  }
+  function retry(){
+    if(tries<3){ setTimeout(load,700); return; }
+    var el=document.getElementById('m'); if(el) el.textContent='بنجرب تاني…';
+    setTimeout(function(){ go(FALLBACK); },400);
+  }
+  load();
+  setTimeout(function(){ if(!done) retry(); }, 3000);
 })();
 </script>
 </body></html>
