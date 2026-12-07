@@ -1,4 +1,4 @@
-const VERSION='mihwar-91';
+const VERSION='mihwar-92';
 const APP='./index.html';
 const ASSETS=['./','./index.html',APP,'./manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>Promise.all(ASSETS.map(u=>c.add(new Request(u,{cache:'reload'})).catch(()=>{})))).then(()=>self.skipWaiting()).catch(()=>self.skipWaiting()))});
