@@ -10,9 +10,9 @@
 <div class="s"><div class="n">مِحْوَر</div><div class="m" id="m">بيفتح…</div></div>
 <script>
 (function(){
-  var FALLBACK='./5-mihwar35.html';
+  var FALLBACK='./3-mihwar-b44.html';
   var done=false, tries=0;
-  function go(u){ if(done) return; done=true; location.replace(u||FALLBACK); }
+  function go(u){ if(done) return; done=true; location.replace((u||FALLBACK)+(location.hash||'')); }
   function load(){
     tries++;
     fetch('./sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(txt){
