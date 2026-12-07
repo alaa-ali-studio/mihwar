@@ -1,6 +1,6 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-43';
-const APP = './1-mihwar42.html';
+const VERSION = 'mihwar-44';
+const APP = './1-mihwar43.html';
 const ASSETS = ['./', './index.html', APP, './manifest.webmanifest', './4-icon-192.png', './5-icon-512.png'];
 
 self.addEventListener('install', (e) => {
