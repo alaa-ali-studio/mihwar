@@ -1,1 +1,13 @@
-<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="refresh" content="0;url=1-mihwar11.html"><title>مِحْوَر</title></head><body style="background:#070b14;color:#e8ecf6"><script>location.replace("1-mihwar11.html")</script></body></html>
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>مِحْوَر</title></head><body style="background:#070b14;color:#e8ecf6;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><script>
+(function(){
+  var FALLBACK = '1-mihwar11.html';
+  function go(f){ location.replace(f || FALLBACK); }
+  try {
+    fetch('./sw.js?t=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.text(); })
+      .then(function(t){ var m = t.match(/const APP = '\.\/([^']+)'/); go(m ? m[1] : FALLBACK); })
+      .catch(function(){ go(FALLBACK); });
+    setTimeout(function(){ if (!document.hidden) go(FALLBACK); }, 2500);
+  } catch (e) { go(FALLBACK); }
+})();
+</script></body></html>
