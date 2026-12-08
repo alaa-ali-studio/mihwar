@@ -995,7 +995,7 @@ window.addEventListener('popstate', function () {
   HIST_GUARD = false;
 });
 
-var BUILD_VER = 'mihwar-118';
+var BUILD_VER = 'mihwar-119';
 var UPDATE_CHK = 0;
 function checkForUpdate() {
   try {
@@ -4866,6 +4866,7 @@ function syncStatusHTML() {
     '<button class="btn btn-sm" onclick="syncTapNow()">زامن دلوقتي</button>' +
     '<button class="btn btn-ghost btn-sm" onclick="testKey()">جرّب المفتاح</button></div>' +
     '<button class="btn btn-ghost btn-sm btn-block" style="margin-top:6px" onclick="openSnapsSheet()">نسخ محلية / رجّع نسخة</button>' +
+    '<button class="btn btn-ghost btn-sm btn-block" style="margin-top:6px" onclick="openRestoreHistory()">استرجاع من تاريخ السحابة</button>' +
     '<div id="syncTestOut" class="mini" style="margin-top:6px"></div></div>';
 }
 function syncTapNow() {
@@ -5250,6 +5251,85 @@ function openSnapsSheet() {
   }).join('') : '<div class="mini">مفيش نسخ محلية محفوظة لسه</div>';
   openSheet('<div class="mini" style="margin-bottom:10px">آخر ٥ نسخ محفوظة قبل المزامنة. الرجوع بيستبدل بيانات الجهاز الحالى.</div>' + rows, { title: 'نسخ محلية' });
 }
+/* ===== استرجاع من تاريخ السحابة (GitHub) ===== */
+var HIST_CACHE = null;
+async function ghCommits(n) {
+  const c = ghCfg();
+  const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/commits?path=' + encodeURIComponent(c.path) + '&per_page=' + (n || 15);
+  const r = await fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json' } });
+  if (!r.ok) return null;
+  return r.json();
+}
+async function ghStateAt(sha) {
+  const c = ghCfg();
+  const url = 'https://api.github.com/repos/' + c.owner + '/' + c.repo + '/contents/' + c.path + '?ref=' + encodeURIComponent(sha);
+  const r = await fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json' } });
+  if (!r.ok) return null;
+  let j = null;
+  try { j = await r.json(); } catch (e) { return null; }
+  try { return JSON.parse(b64dec(String(j.content || '').replace(/\n/g, ''))); } catch (e) { return null; }
+}
+function histSummary(st) {
+  if (!st) return '';
+  const cm = ((st.settings && st.settings.commitments) || []).length;
+  return 'التزامات ' + arDigits(cm) + ' · سجلات ' + arDigits(recCount(st)) + ' · مصروفات ' + arDigits((st.finance || []).length) + ' · مهام ' + arDigits((st.tasks || []).length);
+}
+function openRestoreHistory() {
+  if (!ghToken()) {
+    openSheet('<div class="mini" style="line-height:2">الاسترجاع من تاريخ السحابة محتاج الجهاز يبقى مربوط بـ GitHub.<br>من الإعدادات ← التزامن بين الأجهزة ← اربط الجهاز.</div>', { title: 'استرجاع من السحابة' });
+    return;
+  }
+  openSheet('<div class="mini" id="histBox">بيسأل GitHub…</div>', { title: 'استرجاع من السحابة' });
+  loadRestoreHistory();
+}
+async function loadRestoreHistory() {
+  let list = null;
+  try { list = await ghCommits(15); } catch (e) { list = null; }
+  const box = document.getElementById('histBox');
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = '<span style="color:#B42318">مش قادر أجيب تاريخ السحابة دلوقتي</span>'; return; }
+  HIST_CACHE = list;
+  box.innerHTML = '<div style="line-height:2">آخر ' + arDigits(list.length) + ' نسخة محفوظة في السحابة. اضغط على نسخة تشوف اللي فيها قبل ما ترجّعها.</div>' +
+    list.map(function (c2, i) {
+      const d = new Date(c2.commit.author.date);
+      return '<div class="row" style="cursor:pointer" onclick="previewHist(' + i + ')"><div class="row-main"><div class="row-t">' +
+        esc(arDigits(d.toLocaleDateString('ar-EG')) + ' · ' + arDigits(hhmmOf(d.getTime()))) + '</div>' +
+        '<div class="row-s"><bdi dir="ltr">' + esc(String(c2.sha).slice(0, 7)) + '</bdi></div></div>' +
+        '<div class="row-end"><span class="mini">اعرض ›</span></div></div>';
+    }).join('');
+}
+async function previewHist(i) {
+  const c2 = HIST_CACHE && HIST_CACHE[i];
+  if (!c2) return;
+  openSheet('<div class="mini" id="histPrev">بيقرا النسخة…</div>', { title: 'نسخة ' + String(c2.sha).slice(0, 7) });
+  const st = await ghStateAt(c2.sha);
+  const box = document.getElementById('histPrev');
+  if (!box) return;
+  if (!st) { box.innerHTML = '<span style="color:#B42318">مش قادر أقرا النسخة دي</span>'; return; }
+  const d = new Date(c2.commit.author.date);
+  box.innerHTML = '<div style="line-height:2">التاريخ: <b>' + esc(arDigits(d.toLocaleDateString('ar-EG')) + ' · ' + arDigits(hhmmOf(d.getTime()))) + '</b><br>' +
+    esc(histSummary(st)) + '</div>' +
+    '<div class="mini" style="margin-top:8px">قبل الرجوع بيتحفظ وضعك الحالي في «نسخ محلية»، فتقدر ترجع فيه. الرجوع بيضيف اللي في النسخة القديمة، ومش بيمسح اللي اتعمل بعدها في السحابة.</div>' +
+    '<button class="btn btn-primary btn-block" style="margin-top:10px" onclick="restoreHist(\'' + c2.sha + '\')">رجّع النسخة دي</button>';
+}
+async function restoreHist(sha) {
+  const st = await ghStateAt(sha);
+  if (!st) { toast('مش قادر أقرا النسخة', 'bad'); return; }
+  snapLocal(true);
+  const keepSync = S.sync, keepSec = S.security;
+  S = Object.assign(blankState(), st);
+  S.settings = Object.assign(blankState().settings, st.settings || {});
+  ensureSettingsStamp();
+  S.sync = keepSync || S.sync;
+  S.security = st.security || keepSec;
+  ['prayers', 'adhkar', 'days'].forEach(function (k) { if (!S[k] || typeof S[k] !== 'object') S[k] = {}; });
+  SYNC_ARRAYS.forEach(function (k) { if (!Array.isArray(S[k])) S[k] = []; });
+  if (!S.deleted || typeof S.deleted !== 'object') S.deleted = {};
+  persistLocal(); save(); closeSheet(); render(); openSettings();
+  toast('رجعت النسخة ' + String(sha).slice(0, 7));
+  try { syncNow('restore'); } catch (e) {}
+}
+
 function restoreSnap(i) {
   var list = localSnaps();
   if (!list[i] || !list[i].data) { toast('النسخة مش موجودة', 'bad'); return; }
