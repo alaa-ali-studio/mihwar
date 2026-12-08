@@ -10,7 +10,9 @@
 <meta name="apple-mobile-web-app-title" content="مِحْوَر">
 <meta name="format-detection" content="telephone=no">
 <title>مِحْوَر | نظامك الشخصي</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%236366f1'/%3E%3Ccircle cx='50' cy='50' r='26' fill='none' stroke='white' stroke-width='7'/%3E%3Cpath d='M64 36 55 55 36 64 45 45z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -76,6 +78,8 @@ a{color:var(--brand);text-decoration:none}
 .logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
   background:linear-gradient(140deg,var(--brand),var(--brand-2));box-shadow:0 8px 20px -8px var(--brand);flex:0 0 auto}
 .logo svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.9}
+.logo-mh{padding:0;overflow:hidden;background:transparent;box-shadow:0 6px 16px -8px #0b1a2b}
+.logo-mh img{width:100%;height:100%;display:block}
 .brand h1{margin:0;font-size:19px;font-weight:900;letter-spacing:-.3px;line-height:1.1}
 .brand-txt{min-width:0;flex:1 1 auto}
 .brand-txt .hi{font-size:14px;font-weight:800;color:var(--text);line-height:1.25;white-space:normal}
@@ -611,7 +615,7 @@ html[data-theme="dark"] .tas-btn{background:linear-gradient(160deg,#12395C 0%,#1
 .qnav .btn{flex:1}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="4-icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 </head>
 <body>
 <div id="app"></div>
@@ -931,6 +935,7 @@ function stampChanged() {
   } catch (e) {}
 }
 function save() {
+  if (typeof STALE !== 'undefined' && STALE) { try { toast('فيه نسخة أحدث من التطبيق — بنحدّث قبل الحفظ', 'bad'); } catch (e) {} reloadForUpdate(); return false; }
   try {
     stampChanged();
     localStorage.setItem(STORE_KEY, JSON.stringify(S));
@@ -990,7 +995,7 @@ window.addEventListener('popstate', function () {
   HIST_GUARD = false;
 });
 
-var BUILD_VER = 'mihwar-116';
+var BUILD_VER = 'mihwar-117';
 var UPDATE_CHK = 0;
 function checkForUpdate() {
   try {
@@ -1011,6 +1016,54 @@ function checkForUpdate() {
   } catch (e) {}
 }
 window.addEventListener('load', function () { setTimeout(checkForUpdate, 1500); });
+
+/* ===== إجبار الجهاز يبقى على النسخة المنشورة ===== */
+var STALE = false, STALE_VER = '', VER_CHK = 0;
+function showStaleBar() {
+  try {
+    if (document.getElementById('staleBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'staleBar';
+    bar.textContent = 'النسخة اللي مفتوحة قديمة (' + (typeof BUILD_VER !== 'undefined' ? BUILD_VER : '') + ') — بنحدّث قبل أي حفظ…';
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#7A1F1F;color:#fff;font:600 13px system-ui;text-align:center;padding:8px';
+    document.body.appendChild(bar);
+  } catch (e) {}
+}
+async function deployedVer() {
+  try {
+    var r = await fetch('./sw.js?t=' + Date.now(), { cache: 'no-store' });
+    var t = await r.text();
+    var m = t.match(/VERSION\s*=\s*'([^']+)'/);
+    if (m && m[1]) return m[1];
+  } catch (e) {}
+  try {
+    var r2 = await fetch('./index.html?t=' + Date.now(), { cache: 'no-store' });
+    var t2 = await r2.text();
+    var m2 = t2.match(/BUILD_VER\s*=\s*'([^']+)'/);
+    return m2 ? m2[1] : '';
+  } catch (e) { return ''; }
+}
+function reloadForUpdate() {
+  try {
+    var last = parseInt(sessionStorage.getItem('mh.reloadAt') || '0', 10) || 0;
+    if (STALE_VER && sessionStorage.getItem('mh.reloadFor') === STALE_VER && (Date.now() - last) < 45000) return;
+    sessionStorage.setItem('mh.reloadFor', STALE_VER); sessionStorage.setItem('mh.reloadAt', String(Date.now()));
+  } catch (e) {}
+  try { location.replace('./?v=' + Date.now() + (location.hash || '')); } catch (e) {}
+}
+async function ensureCurrent(doReload) {
+  var v = await deployedVer();
+  if (!v) return true; /* مش عارفين — مش بنقفل الشغل */
+  VER_CHK = Date.now();
+  if (v === BUILD_VER) { STALE = false; return true; }
+  STALE = true; STALE_VER = v;
+  showStaleBar();
+  if (doReload !== false) reloadForUpdate();
+  return false;
+}
+setInterval(function () { if (document.visibilityState === 'visible') ensureCurrent(true); }, 20000);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') ensureCurrent(true); });
+window.addEventListener('load', function () { setTimeout(function () { ensureCurrent(true); }, 1200); });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkForUpdate(); });
 document.addEventListener('focusin', function (ev) {
   try {
@@ -1267,7 +1320,7 @@ function hijriDate() {
 function appbar() {
   const t = todayKey();
   return '<header class="appbar">' +
-    '<div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><use href="#i-compass"/></svg></div>' +
+    '<div class="brand"><div class="logo logo-mh"><img src="logo.svg" alt="محور" width="42" height="42"></div>' +
     '<div class="brand-txt"><div class="hi">' + esc(greet() + ' يا ' + (S.settings.name || 'صاحبي')) + '</div>' +
     '<div class="dt">' + esc(fmtDateFull(t)) + ' · <span class="nowclk" id="clockNow">' + clockText() + '</span></div>' +
     ((hijriDate() || S.settings.city) ? '<div class="ct">' + esc([hijriDate(), S.settings.city].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></div>' +
@@ -4738,7 +4791,7 @@ const GH_DEF = (function () {
 function ghToken() { try { return localStorage.getItem('mihwar.gh') || ''; } catch (e) { return ''; } }
 function setGhToken(t) { try { if (t) localStorage.setItem('mihwar.gh', t); else localStorage.removeItem('mihwar.gh'); } catch (e) {} }
 function ghCfg() { const c = (S && S.sync) || {}; return { owner: c.owner || GH_DEF.owner, repo: c.repo || GH_DEF.repo, path: c.path || GH_DEF.path }; }
-function syncPayload() { const c = JSON.parse(JSON.stringify(S)); delete c.sync; return JSON.stringify(c); }
+function syncPayload() { const c = JSON.parse(JSON.stringify(S)); delete c.sync; c.meta = Object.assign(c.meta || {}, { appVer: (typeof BUILD_VER !== 'undefined' ? BUILD_VER : ''), mergeV: 2 }); return JSON.stringify(c); }
 function persistLocal() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
 function b64enc(str) { return btoa(unescape(encodeURIComponent(str))); }
 function b64dec(str) { return decodeURIComponent(escape(atob(str))); }
@@ -4748,6 +4801,27 @@ function hasLocalData() { try { return recCount(S) > 0 || !!(S.settings && S.set
 function hhmmOf(ts) { const d = new Date(ts); if (!d || isNaN(d.getTime())) return ''; return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
 
 const SYNC = { state: 'idle', at: 0, msg: '', busy: false };
+function rejectRec() { try { var a = JSON.parse(localStorage.getItem('mihwar.rejects') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function noteReject(why, ver, rc, lc) {
+  try { var a = rejectRec(); a.unshift({ at: Date.now(), why: why, ver: ver || '', rec: rc, local: lc }); localStorage.setItem('mihwar.rejects', JSON.stringify(a.slice(0, 5))); } catch (e) {}
+  SYNC.reject = { at: Date.now(), why: why, ver: ver || '' };
+  try { saveSyncStat(); } catch (e) {}
+}
+/* الملف الجاى من السحابة بيترفض لو جايى من بناء قديم أو مش حامل طوابع الحقول */
+function payloadTrust(remote) {
+  try {
+    var meta = remote.meta || {};
+    var stamps = (remote.settings && remote.settings.stamps) || null;
+    var hasVer = !!meta.appVer;
+    var hasStamps = !!stamps && typeof stamps === 'object';
+    if (hasVer && hasStamps) return { ok: true };
+    var rCm = ((remote.settings && remote.settings.commitments) || []).length;
+    var lCm = ((S.settings && S.settings.commitments) || []).length;
+    var destructive = recCount(remote) < recCount(S) || rCm < lCm;
+    if (!hasVer && !hasStamps && !destructive) return { ok: true, legacy: true };
+    return { ok: false, why: hasVer ? 'ملف بلا طوابع' : 'بناء قديم' };
+  } catch (e) { return { ok: true }; }
+}
 let SYNC_FORCE_REMOTE = false;
 function loadSyncStat() { try { const o = JSON.parse(localStorage.getItem('mihwar.syncstat') || '{}'); if (o && o.at) SYNC.at = o.at; } catch (e) {} }
 function saveSyncStat() { try { localStorage.setItem('mihwar.syncstat', JSON.stringify({ at: SYNC.at, msg: SYNC.msg })); } catch (e) {} }
@@ -4785,6 +4859,7 @@ function syncStatusHTML() {
   return '<div class="field"><label>حالة المزامنة</label>' +
     '<div class="mini" style="line-height:2">آخر مزامنة ناجحة: <b>' + esc(okTxt) + '</b><br>' +
     'آخر محاولة فشلت: <b style="color:' + (fail ? '#B42318' : '#087443') + '">' + esc(failTxt) + '</b><br>' +
+    (function () { var rj = SYNC.reject || rejectRec()[0] || null; return rj ? 'آخر ملف مرفوض: <b style="color:#B42318">' + esc(rj.why || '') + '</b>' + (rj.ver ? ' · <bdi dir="ltr">' + esc(String(rj.ver)) + '</bdi>' : '') + ' · ' + arDigits(hhmmOf(rj.at)) + '<br>' : ''; })() +
     'مفتاح محفوظ على الجهاز: ' + (ghToken() ? 'أيوه' : 'لأ — الجهاز مش مربوط') +
     ' · نسخة السحابة <bdi dir="ltr">' + esc(String((S.sync && S.sync.sha) || '—').slice(0, 7)) + '</bdi></div>' +
     '<div class="grid2" style="margin-top:8px">' +
@@ -4817,6 +4892,7 @@ function syncLabel() {
   if (SYNC.state === 'syncing') return { cls: 'busy', txt: 'بيزامن…', tap: false };
   if (SYNC.state === 'auth') return { cls: 'bad', txt: 'المفتاح مش مقبول — اربط الجهاز تاني', tap: true, go: 'pair' };
   if (SYNC.state === 'error') return { cls: 'bad', txt: 'المزامنة وقفت' + (SYNC.at ? ' · آخر نجاح ' + arDigits(hhmmOf(SYNC.at)) : '') + ' — اضغط للمحاولة', tap: true, go: 'sync' };
+  if (SYNC.state === 'rejected') return { cls: 'bad', txt: 'اترفض ملف من نسخة قديمة — بياناتك هنا محفوظة', tap: true, go: 'sync' };
   if (SYNC.state === 'ok') return { cls: 'ok', txt: 'متزامن · ' + arDigits(hhmmOf(SYNC.at)), tap: true, go: 'sync' };
   if (SYNC.at) return { cls: 'ok', txt: 'متزامن · ' + arDigits(hhmmOf(SYNC.at)), tap: true, go: 'sync' };
   return { cls: 'busy', txt: 'مستعد · لسه ما زامنش', tap: true, go: 'sync' };
@@ -5083,6 +5159,15 @@ async function syncRound() {
     try { remoteRaw = b64dec(String(j.content || '').replace(/\n/g, '')); remote = JSON.parse(remoteRaw); } catch (e) { remote = null; remoteRaw = ''; }
     if (remote) remoteRaw = JSON.stringify(remote);
   }
+  const remoteObj = remote;
+  if (remote) {
+    const verdict = payloadTrust(remote);
+    if (!verdict.ok) {
+      noteReject(verdict.why, (remote.meta && remote.meta.appVer) || '', recCount(remote), recCount(S));
+      remote = null; /* مرفوض: مش بنندمج معاه ولا بناخد منه حاجة */
+      SYNC.state = 'rejected'; SYNC.msg = verdict.why;
+    }
+  }
   const before = syncPayload();
   let merged = null;
   if (remote && SYNC_FORCE_REMOTE) {
@@ -5105,14 +5190,16 @@ async function syncRound() {
   const after = merged ? JSON.stringify(merged) : syncPayload();
   let needPush = !remote || after !== remoteJson || dirtyCount() > 0;
   /* أمان: عمرنا ما نرفع نسخة فاضية فوق بيانات موجودة */
-  if (needPush && remote && recCount(remote) > 0 && recCount(S) === 0) needPush = false;
-  if (needPush && remote && recCount(S) < recCount(remote)) needPush = false;
+  if (needPush && remoteObj && recCount(remoteObj) > 0 && recCount(S) === 0) needPush = false;
+  if (needPush && remoteObj && recCount(S) < recCount(remoteObj)) needPush = false;
+  if (needPush && !remote && remoteObj && recCount(S) === 0) needPush = false;
   if (!needPush) {
     S.sync = Object.assign(S.sync || {}, { enabled: true, lastSync: new Date().toISOString(), sha: sha || (S.sync && S.sync.sha) });
     persistLocal();
     SYNC.state = 'ok'; SYNC.msg = ''; SYNC.at = Date.now(); saveSyncStat();
     return true;
   }
+  if (!(await ensureCurrent(false))) { SYNC.state = 'rejected'; SYNC.msg = 'قديم'; noteReject('الجهاز نفسه قديم', '', 0, recCount(S)); return false; }
   snapLocal();
   let put;
   try {
