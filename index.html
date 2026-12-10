@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Noto+Naskh+Arabic:wght@700&display=swap" rel="stylesheet">
 <style>/* ===== مِحْوَر — styles ===== */
 :root{
   --r:18px; --r-sm:12px; --r-lg:26px;
@@ -486,7 +486,7 @@ html[data-theme="dark"] .linkbtn,html[data-theme="dark"] .tab.on,html[data-theme
   background:linear-gradient(160deg,#0E2A47 0%,#17456E 100%);box-shadow:0 18px 36px -24px rgba(14,42,71,.85);
   -webkit-tap-highlight-color:transparent;user-select:none;transition:transform .06s ease}
 .tas-btn:active{transform:scale(.985)}
-.tas-num{font-size:46px;font-weight:900;line-height:1;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+.tas-num{font-size:46px;font-weight:700;line-height:1;letter-spacing:0;font-family:'Noto Naskh Arabic','Cairo',system-ui,sans-serif}
 .tas-sub{font-size:12px;font-weight:700;opacity:.8}
 html[data-theme="dark"] .tas-btn{background:linear-gradient(160deg,#12395C 0%,#1B4E7E 100%)}
 .ath-shortcuts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:4px;min-width:0}
@@ -1202,7 +1202,7 @@ window.addEventListener('popstate', function (ev) {
   HIST_GUARD = false;
 });
 
-var BUILD_VER = 'mihwar-161';
+var BUILD_VER = 'mihwar-162';
 /* ===== حارس الواجهة: مفيش ريفريش في الخلفية يقفل شيت مفتوح ولا يضيّع كتابة ===== */
 var PENDING_RELOAD = '';
 function uiBusy() {
@@ -6452,7 +6452,7 @@ function athNowKind() {
   return 'evening';
 }
 function athModeKind(babId, mode) { return String(babId) === '27' ? (mode === 'e' ? 'evening' : 'morning') : 'day'; }
-function athNum(n) { return String(Math.max(0, Number(n) || 0)); }
+function athNum(n) { return arDigits(String(Math.max(0, Number(n) || 0))); }
 function athPair(n, target) {
   if (!target) return '<bdi>' + athNum(n) + '</bdi>';
   return '<span dir="rtl" style="unicode-bidi:isolate;direction:rtl">' + athNum(n) + '\u00A0من\u00A0' + athNum(target) + '</span>';
@@ -6533,7 +6533,7 @@ function openBab(id, mode) {
   var items = babItems(b, ATH_MODE).map(function (it) {
     var n = athCount(it.key, win), full = it.target ? n >= it.target : false;
     var prev = athPrev(it.key, win);
-    var rep = it.a.r && String(it.a.r) !== '1' ? '<span class="tag">' + esc(it.a.r) + ' مرة</span>' : '';
+    var rep = '';
     return '<div class="ath-item tap' + (full ? ' done' : '') + '" id="ai-' + it.key + '" data-key="' + it.key + '" data-target="' + it.target + '">' +
       '<div class="ath-text">' + esc(it.a.t).replace(/\n/g, '<br>') + '</div>' +
       '<div class="ath-foot">' + rep +
