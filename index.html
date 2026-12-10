@@ -1191,7 +1191,7 @@ window.addEventListener('popstate', function (ev) {
   HIST_GUARD = false;
 });
 
-var BUILD_VER = 'mihwar-158';
+var BUILD_VER = 'mihwar-159';
 /* ===== حارس الواجهة: مفيش ريفريش في الخلفية يقفل شيت مفتوح ولا يضيّع كتابة ===== */
 var PENDING_RELOAD = '';
 function uiBusy() {
@@ -4030,6 +4030,8 @@ function init() {
   try { ensureProjects(); ensureProjectDocs(); save(); } catch (e) {}
   loadSyncStat();
   try { loadPending(); } catch (e) {}
+  try { if (SYNC.pending) { SYNC.noAutoPush = true; resolvePendingQuietly(); } else if (holdPushGet()) SYNC.noAutoPush = true; } catch (e) {}
+  try { if (restoreTasksIfEmpty()) { holdPushSet(); clearPending(); SYNC.state = 'ok'; } } catch (e) {}
   const pairedNow = takePairFromUrl();
   if (pairedNow) { S.sync = Object.assign(S.sync || {}, { enabled: true }); persistLocal(); }
   if (!ghToken()) DATASTATE = hasLocalData() ? 'local' : 'unpaired';
@@ -5521,6 +5523,28 @@ function loadSyncStat() { try { const o = JSON.parse(localStorage.getItem('mihwa
 function savePending() { try { localStorage.setItem('mihwar.pending', JSON.stringify(SYNC.pending || null)); } catch (e) {} }
 function loadPending() { try { var p = JSON.parse(localStorage.getItem('mihwar.pending') || 'null'); if (p && Array.isArray(p.conflicts) && p.conflicts.length) { SYNC.pending = p; SYNC.state = 'merge'; } } catch (e) {} }
 function clearPending() { SYNC.pending = null; try { localStorage.removeItem('mihwar.pending'); } catch (e) {} }
+/* قفل الرفع التلقائى بعد حل التعارض محلياً: بيفضل شغال لحد ما هو يدوس «زامن دلوقتى»
+   أو لحد ما هو يعدّل حاجة بنفسه (ساعتها الرفع بيبقى نسخته هو ومفيهوش خسارة). */
+function holdPushSet() { try { localStorage.setItem('mihwar.holdpush', String(Date.now())); } catch (e) {} SYNC.noAutoPush = true; }
+function holdPushGet() { try { return !!localStorage.getItem('mihwar.holdpush'); } catch (e) { return false; } }
+function holdPushClear() { try { localStorage.removeItem('mihwar.holdpush'); } catch (e) {} }
+/* الرفع التلقائى بيرجع بس لما هو يعدّل حاجة بنفسه بعد لحظة الحل */
+function holdPushEditedSince() {
+  try {
+    var at = parseInt(localStorage.getItem('mihwar.holdpush') || '0', 10) || 0;
+    if (!at) return false;
+    var iso = new Date(at).toISOString();
+    for (var i = 0; i < SYNC_ARRAYS.length; i++) {
+      var arr = S[SYNC_ARRAYS[i]];
+      if (!Array.isArray(arr)) continue;
+      for (var j = 0; j < arr.length; j++) {
+        var st = recStamp(arr[j]);
+        if (st && st > iso) return true;
+      }
+    }
+  } catch (e) {}
+  return false;
+}
 function saveSyncStat() { try { localStorage.setItem('mihwar.syncstat', JSON.stringify({ at: SYNC.at, msg: SYNC.msg })); } catch (e) {} }
 function syncFailRec() { try { return JSON.parse(localStorage.getItem('mihwar.syncfail') || 'null'); } catch (e) { return null; } }
 function noteSyncFail(m) { try { localStorage.setItem('mihwar.syncfail', JSON.stringify({ at: Date.now(), msg: m || 'unknown' })); } catch (e) {} }
@@ -5676,7 +5700,11 @@ function mergeStates(local, remote, preferLocal) {
   /* الحذف بقى بختم وقت: سجل اتعدل بعد الحذف (حالة الاسترجاع) بيرجع، والحذف القديم بيمنع زي الأول */
   /* الحذف نهائي: أى علامة حذف بتمنع السجل من الرجوع — من أى جهاز، ومهما كان تاريخ تعديله */
   const deadBlocks = function (x) {
-    return !!(x && x.id && dead[x.id]);
+    if (!(x && x.id && dead[x.id])) return false;
+    var t = String(dead[x.id] || ''), st = recStamp(x);
+    /* علامة حذف أقدم من آخر تعديل للسجل: التعديل هو الأحدث، فالسجل بيرجع */
+    if (t && st && st > t) return false;
+    return true;
   };
   SYNC_ARRAYS.forEach((k) => {
     if (Array.isArray(out[k])) out[k] = out[k].filter((x) => !deadBlocks(x));
@@ -5828,6 +5856,49 @@ async function ghRead() {
   try { data = JSON.parse(b64dec(j.content.replace(/\n/g, ''))); } catch (e) { data = {}; }
   return { data: data, sha: j.sha };
 }
+/* لو المهام فضيت على الجهاز وفيه صورة محلية فيها مهام: نرجّعها مرة واحدة */
+function restoreTasksIfEmpty() {
+  try {
+    if ((S.tasks || []).length) return false;
+    var list = localSnaps();
+    for (var i = 0; i < list.length; i++) {
+      var t = (list[i] && list[i].data && list[i].data.tasks) || [];
+      if (Array.isArray(t) && t.length) {
+        snapLocal(true);
+        /* المهام اللي بترجع بتاخد ختم وقت دلوقتى، فعلامة حذف قديمة فى السحابة
+           ما تمسحهاش تانى فى أول جولة مزامنة */
+        var _nowIso = new Date().toISOString();
+        S.tasks = JSON.parse(JSON.stringify(t)).map(function (x) { if (x && x.id) x.updatedAt = _nowIso; return x; });
+        var _at = list[i].data && list[i].data.tasksAt;
+        if (_at) S.tasksAt = _at;
+        if (S.deleted && typeof S.deleted === 'object') t.forEach(function (x) { if (x && x.id) delete S.deleted[x.id]; });
+        persistLocal();
+        return true;
+      }
+    }
+  } catch (e) {}
+  return false;
+}
+/* حل التعارض المخزّن على الجهاز: بنقرا sha السحابة الحالى ونسجّله كـpulledSha،
+   فالنزاع اللي اتحل مايتقراش تاني كتعارض جديد. مفيش أى رفع هنا. */
+async function resolvePendingQuietly() {
+  try {
+    if (!SYNC.pending) return false;
+    var sha = null;
+    try {
+      var res = await ghReq('GET');
+      if (res && res.status === 200) { var j = await res.json(); sha = (j && j.sha) || null; }
+    } catch (e) {}
+    clearPending();
+    if (sha) S.sync = Object.assign(S.sync || {}, { pulledSha: sha, pullAt: new Date().toISOString() });
+    holdPushSet();
+    SYNC.noAutoPush = true;
+    SYNC.state = 'ok'; SYNC.msg = '';
+    persistLocal();
+    quietRender();
+    return true;
+  } catch (e) { return false; }
+}
 function adoptMerged(merged, sha) {
   if (merged && (!Array.isArray(merged.areas) || !merged.areas.length)) merged.areas = (S && Array.isArray(S.areas) && S.areas.length) ? S.areas.slice() : ['الشغل', 'المدرسة', 'البيت', 'الموتوسيكل', 'شخصي', 'أخرى'];
   if (merged && (!Array.isArray(merged.wallets) || !merged.wallets.length)) merged.wallets = (S && Array.isArray(S.wallets) && S.wallets.length) ? S.wallets.slice() : ['كاش', 'انستاباي', 'فودافون كاش'];
@@ -5907,15 +5978,22 @@ async function syncRound() {
     merged = m.state;
     roundConf = Array.isArray(m.conflicts) ? m.conflicts : [];
     addConflicts(m.conflicts);
-    if (syncPayload() !== JSON.stringify(merged)) {
+    var _lost = recCount(merged) < recCount(S) ||
+      (((S.tasks || []).length > 0) && (((merged && merged.tasks) || []).length === 0));
+    if (_lost && roundConf.length) {
+      /* دمج بيقلّل بيانات الجهاز: مش بنطبّقه ومش بنحفظه */
+    } else if (syncPayload() !== JSON.stringify(merged)) {
       adoptMerged(merged, sha);
       persistLocal();
       quietRender();
     }
   }
+  const _mergeLost = recCount(merged || {}) < recCount(S) ||
+    (((S.tasks || []).length > 0) && (((merged && merged.tasks) || []).length === 0));
   const remoteJson = remote ? JSON.stringify(remote) : '';
   const after = merged ? syncPayloadOf(merged) : syncPayload();
   let needPush = !remote || after !== remoteJson || dirtyCount() > 0;
+  if (needPush && SYNC.noAutoPush && !holdPushEditedSince()) needPush = false;
   /* أمان: عمرنا ما نرفع نسخة فاضية فوق بيانات موجودة */
   if (needPush && remoteObj && recCount(remoteObj) > 0 && recCount(S) === 0) needPush = false;
   if (needPush && remoteObj && recCount(S) < recCount(remoteObj)) needPush = false;
@@ -5923,7 +6001,7 @@ async function syncRound() {
   /* حارس: جهاز عمره ما كمّل سحب على الملف ده مش بيكتب فوقه — بيسحب الأول */
   if (needPush && remote && !pulledSha) needPush = false;
   /* حارس: السحابة اتغيرت من آخر سحب والدمج فيه بنود اتعدلت في الناحيتين → نقف ونوريه */
-  if (needPush && remote && cloudMoved && roundConf.length && !SYNC.forcePush) {
+  if (needPush && remote && cloudMoved && roundConf.length && !SYNC.forcePush && _mergeLost) {
     SYNC.pending = { sha: sha || '', at: Date.now(), conflicts: roundConf.slice(-12), cloud: recCount(remoteObj || {}), local: recCount(S) };
     savePending();
     SYNC.state = 'merge'; SYNC.msg = 'merge'; SYNC.at = Date.now(); saveSyncStat();
@@ -5954,6 +6032,7 @@ async function syncRound() {
   if (put.ok) {
     let j = {}; try { j = await put.json(); } catch (e) { j = {}; }
     clearDirtyAll();
+    holdPushClear();
     var newSha = (j.content && j.content.sha) || sha;
     S.sync = Object.assign(S.sync || {}, { enabled: true, lastSync: new Date().toISOString(), pushAt: new Date().toISOString(), sha: newSha, pulledSha: newSha, pullAt: new Date().toISOString() });
     clearPending();
@@ -6136,6 +6215,7 @@ function quietRender() {
   } catch (e) {}
 }
 async function syncNow(reason) {
+  if (reason === 'manual') { SYNC.noAutoPush = false; holdPushClear(); }
   if (SYNC.busy) return false;
   snapLocal();
   if (!ghToken()) { SYNC.state = 'idle'; renderSyncUI(); noteSyncFail('notoken'); return false; }
