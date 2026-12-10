@@ -1,5 +1,5 @@
 /* مِحْوَر — service worker (offline shell) */
-const VERSION = 'mihwar-160';
+const VERSION = 'mihwar-161';
 const APP = './index.html';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-32.png', './logo.svg', './UthmanicHafs.woff2'];
 

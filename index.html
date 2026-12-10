@@ -510,7 +510,7 @@ html[data-theme="dark"] .tas-btn{background:linear-gradient(160deg,#12395C 0%,#1
 .pillbtn.sm{padding:4px 12px;font-size:13px;border-radius:99px}
 .ath-item.tap{cursor:pointer;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent}
 .ath-item.done{opacity:.6}
-.ath-badge{min-width:58px;height:32px;padding:0 10px;border-radius:99px;background:var(--brand-soft);color:var(--text);
+.ath-badge{min-width:72px;height:32px;padding:0 12px;white-space:nowrap;direction:rtl;font-size:12.5px;border-radius:99px;background:var(--brand-soft);color:var(--text);
   font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .ath-item.done .ath-badge{background:color-mix(in srgb,var(--brand) 26%,transparent)}
 .ath-minus{width:34px;height:34px;border-radius:99px;border:1px solid var(--border);background:var(--surface-3);
@@ -1202,7 +1202,7 @@ window.addEventListener('popstate', function (ev) {
   HIST_GUARD = false;
 });
 
-var BUILD_VER = 'mihwar-160';
+var BUILD_VER = 'mihwar-161';
 /* ===== حارس الواجهة: مفيش ريفريش في الخلفية يقفل شيت مفتوح ولا يضيّع كتابة ===== */
 var PENDING_RELOAD = '';
 function uiBusy() {
@@ -6452,6 +6452,11 @@ function athNowKind() {
   return 'evening';
 }
 function athModeKind(babId, mode) { return String(babId) === '27' ? (mode === 'e' ? 'evening' : 'morning') : 'day'; }
+function athNum(n) { return String(Math.max(0, Number(n) || 0)); }
+function athPair(n, target) {
+  if (!target) return '<bdi>' + athNum(n) + '</bdi>';
+  return '<span dir="rtl" style="unicode-bidi:isolate;direction:rtl">' + athNum(n) + '\u00A0من\u00A0' + athNum(target) + '</span>';
+}
 function athKey(babId, itemId, mode) { return (String(babId) === '27' ? (mode === 'e' ? 'e:' : 'm:') : '') + 'b' + babId + 'a' + itemId; }
 /* ---- سجلات الأذكار ---- */
 function athArr() { if (!Array.isArray(S.athkarN)) S.athkarN = []; return S.athkarN; }
@@ -6489,7 +6494,7 @@ function babDone(b, mode) {
 function babProgressHTML(b, mode) {
   var p = babDone(b, mode), pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
   return '<div class="ath-prog"><div class="bar"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="mini">خلصت ' + arDigits(p.done) + ' من ' + arDigits(p.total) + '</div></div>';
+    '<div class="mini">خلصت <bdi>' + athNum(p.done) + '</bdi> من <bdi>' + athNum(p.total) + '</bdi></div></div>';
 }
 /* ---- كارت الأذكار فى الرئيسية ---- */
 function athkarCardHTML() {
@@ -6498,7 +6503,7 @@ function athkarCardHTML() {
   var mk = function (label, mode, on, p) {
     return '<button class="ath-shortcut' + (on ? ' on' : '') + '" onclick="openBab(\'27\',\'' + mode + '\')">' +
       '<div class="row-t">' + esc(label) + (on ? ' <span class="tag">دلوقتي</span>' : '') + '</div>' +
-      '<div class="mini">خلصت ' + arDigits(p.done) + ' من ' + arDigits(p.total) + '</div></button>';
+      '<div class="mini">خلصت <bdi>' + athNum(p.done) + '</bdi> من <bdi>' + athNum(p.total) + '</bdi></div></button>';
   };
   return '<section class="card" id="athCard">' +
     '<div class="card-title"><svg class="ico"><use href="#i-note"/></svg>الأذكار' +
@@ -6512,7 +6517,7 @@ function openBabList() {
     var p = babDone(b, String(b.id) === '27' ? (athNowKind() === 'evening' ? 'e' : 'm') : 'd');
     return '<button class="listrow" onclick="openBab(\'' + b.id + '\')">' +
       '<div class="row-t">' + esc(b.title) + '</div>' +
-      '<div class="mini">' + arDigits(p.done) + ' / ' + arDigits(p.total) + '</div></button>';
+      '<div class="mini"><bdi>' + athNum(p.done) + '</bdi> من <bdi>' + athNum(p.total) + '</bdi></div></button>';
   }).join('');
   openSheet('<div class="sheet-head"><div class="sheet-title">أبواب الأذكار</div></div>' +
     '<div class="mini" style="margin-bottom:8px">المصدر: ' + esc(ATHKAR_SRC) + ' — النصوص والأعداد منقولة كما هي</div>' +
@@ -6532,8 +6537,8 @@ function openBab(id, mode) {
     return '<div class="ath-item tap' + (full ? ' done' : '') + '" id="ai-' + it.key + '" data-key="' + it.key + '" data-target="' + it.target + '">' +
       '<div class="ath-text">' + esc(it.a.t).replace(/\n/g, '<br>') + '</div>' +
       '<div class="ath-foot">' + rep +
-        (prev ? '<span class="mini">قبل كده ' + arDigits(prev) + '</span>' : '') +
-        '<span class="ath-badge" data-num>' + arDigits(n) + (it.target ? ' / ' + arDigits(it.target) : '') + '</span>' +
+        (prev ? '<span class="mini">قبل كده <bdi>' + athNum(prev) + '</bdi></span>' : '') +
+        '<span class="ath-badge" data-num>' + athPair(n, it.target) + '</span>' +
         '<button class="ath-minus" onclick="athTapUndo(\'' + it.key + '\',event)" aria-label="ناقص واحد">−</button>' +
       '</div></div>';
   }).join('');
@@ -6573,7 +6578,7 @@ function athTap(key, delta) {
   if (el) {
     var target = Number(el.getAttribute('data-target')) || 0;
     var num = el.querySelector('[data-num]');
-    if (num) num.textContent = arDigits(n) + (target ? ' / ' + arDigits(target) : '');
+    if (num) num.innerHTML = athPair(n, target);
     if (target && n >= target) el.classList.add('done'); else el.classList.remove('done');
   }
   if (b) { var pg = document.getElementById('athProg'); if (pg) pg.innerHTML = babProgressHTML(b, mode); }
@@ -6610,8 +6615,8 @@ function tasbihCardHTML() {
   DHIKR_PRESETS.forEach(function (d, i) { tot += tasState(i).n; });
   return '<section class="card" id="tasCard">' +
     '<div class="card-title"><svg class="ico"><use href="#i-heart"/></svg>السبحة' +
-      '<span class="cnt">' + arDigits(tot) + '</span></div>' +
-    '<div class="mini" style="margin:6px 0 10px">عدّاد لكل ذكر لوحده · النهاردة ' + arDigits(tot) + '</div>' +
+      '<span class="cnt">' + athNum(tot) + '</span></div>' +
+    '<div class="mini" style="margin:6px 0 10px">عدّاد لكل ذكر لوحده · النهاردة <bdi>' + athNum(tot) + '</bdi></div>' +
     '<button class="pillbtn" onclick="openTasbih()">افتح السبحة</button>' +
     '</section>';
 }
@@ -6621,15 +6626,15 @@ function openTasbih() {
     var s = tasState(i);
     return '<button class="tas-row' + (i === TAS_SEL ? ' on' : '') + '" onclick="tasPick(' + i + ')">' +
       '<span>' + esc(d) + '</span>' +
-      '<span class="cnt">' + arDigits(s.n) + (s.r.target ? ' / ' + arDigits(s.r.target) : '') + '</span></button>';
+      '<span class="cnt">' + (s.r.target ? athPair(s.n, s.r.target) : athNum(s.n)) + '</span></button>';
   }).join('');
   var chips = TAS_TARGETS.map(function (v) {
-    return '<button class="chip' + (st.r.target === v ? ' on' : '') + '" onclick="tasSetTarget(' + v + ')">' + (v ? arDigits(v) : 'حر') + '</button>';
+    return '<button class="chip' + (st.r.target === v ? ' on' : '') + '" onclick="tasSetTarget(' + v + ')">' + (v ? athNum(v) : 'حر') + '</button>';
   }).join('');
   openSheet('<div class="sheet-head"><div class="sheet-title">السبحة</div></div>' +
     '<button class="tas-btn" id="tasBig" onclick="tasTap()" aria-label="عدّ">' +
-      '<span class="tas-num" id="tasNum">' + arDigits(st.n) + '</span>' +
-      '<span class="tas-sub" id="tasSub">' + esc(dh) + (st.r.target ? ' · من ' + arDigits(st.r.target) : ' · حر') + '</span>' +
+      '<span class="tas-num" id="tasNum">' + athNum(st.n) + '</span>' +
+      '<span class="tas-sub" id="tasSub">' + esc(dh) + ' · ' + (st.r.target ? athPair(st.n, st.r.target) : 'حر') + '</span>' +
     '</button>' +
     '<div class="chiprow" style="margin-top:12px">' + chips + '</div>' +
     '<div class="ath-items" style="margin-top:12px" id="tasRows">' + rows + '</div>' +
@@ -6642,16 +6647,18 @@ function tasPick(i) { TAS_SEL = i; openTasbih(); }
 function tasSetTarget(v) { var r = tasRec(TAS_SEL); r.target = v; r.updatedAt = new Date().toISOString(); save(); openTasbih(); }
 function tasTap() {
   var n = tasBump(TAS_SEL, 1), r = tasRec(TAS_SEL);
-  var el = document.getElementById('tasNum'); if (el) el.textContent = arDigits(n);
+  var el = document.getElementById('tasNum'); if (el) el.textContent = athNum(n);
+  var sub = document.getElementById('tasSub'); if (sub) sub.innerHTML = esc(DHIKR_PRESETS[TAS_SEL]) + ' · ' + (r.target ? athPair(n, r.target) : 'حر');
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
   var rows = document.getElementById('tasRows');
-  if (rows) { var btn = rows.querySelectorAll('.tas-row')[TAS_SEL]; if (btn) { var c = btn.querySelector('.cnt'); if (c) c.textContent = arDigits(n) + (r.target ? ' / ' + arDigits(r.target) : ''); } }
+  if (rows) { var btn = rows.querySelectorAll('.tas-row')[TAS_SEL]; if (btn) { var c = btn.querySelector('.cnt'); if (c) c.innerHTML = (r.target ? athPair(n, r.target) : athNum(n)); } }
 }
 function tasTapMinus() {
   var n = tasBump(TAS_SEL, -1), r = tasRec(TAS_SEL);
-  var el = document.getElementById('tasNum'); if (el) el.textContent = arDigits(n);
+  var el = document.getElementById('tasNum'); if (el) el.textContent = athNum(n);
+  var sub2 = document.getElementById('tasSub'); if (sub2) sub2.innerHTML = esc(DHIKR_PRESETS[TAS_SEL]) + ' · ' + (r.target ? athPair(n, r.target) : 'حر');
   var rows = document.getElementById('tasRows');
-  if (rows) { var btn = rows.querySelectorAll('.tas-row')[TAS_SEL]; if (btn) { var c = btn.querySelector('.cnt'); if (c) c.textContent = arDigits(n) + (r.target ? ' / ' + arDigits(r.target) : ''); } }
+  if (rows) { var btn = rows.querySelectorAll('.tas-row')[TAS_SEL]; if (btn) { var c = btn.querySelector('.cnt'); if (c) c.innerHTML = (r.target ? athPair(n, r.target) : athNum(n)); } }
 }
 function tasZero() { var r = tasRec(TAS_SEL); r.n = 0; r.d = athWin('day'); r.updatedAt = new Date().toISOString(); save(); openTasbih(); }
 function athInject() {
